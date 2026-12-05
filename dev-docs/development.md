@@ -55,6 +55,9 @@ If you only plan to build the debug version of AeroSpace, you can run it from th
 -   `install-from-sources.sh` - Build release build from sources and install it as `aerospace-dev` brew cask.
     This script is "work in progress".
     Use it on your own risk.
+-   `make install-local` - Build release build to `.local-release` (uncommitted changes are fine)
+    and run it in front of an existing brew install, which stays installed.
+    `make uninstall-local` switches back to the brew install. Run `make` to see all tasks.
 
 ## IDE
 
