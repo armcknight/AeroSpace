@@ -4,6 +4,7 @@
 
 .PHONY: \
 	help \
+	init \
 	build-debug.sh \
 	test.sh \
 	swift-test.sh \
@@ -20,6 +21,11 @@ help: ## Show this help
 	@printf "  %-20s %s\n" "LOCAL_BIN" "$(LOCAL_BIN)"
 	@printf "  %-20s %s\n" "BREW_APP" "$(BREW_APP)"
 	@printf "  %-20s %s\n" "CODESIGN_IDENTITY" "$(CODESIGN_IDENTITY)"
+
+init: ## Install build dependencies (Brewfile) and the Swift toolchain from .swift-version
+	brew bundle --file="$(CURDIR)/Brewfile"
+	swiftly list > /dev/null 2>&1 || swiftly init --assume-yes --skip-install --no-modify-profile
+	swiftly install --assume-yes "$$(cat .swift-version)"
 
 build-debug.sh: ## Build the debug build to .debug
 	./build-debug.sh
