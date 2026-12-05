@@ -362,6 +362,7 @@ With `all` and `diagonal`, all windows of the accordion have the same size.
 The padding shrinks when the offsets would take more than half of the container.
 The windows are a circular list: the focused window is in front, in the last position, and the other windows follow it in the same order, from the back.
 When the focus moves, the list rotates, so the order of the windows does not change.
+When you drag a window of a staggered accordion with the mouse onto a window outside it, the whole accordion changes places with the other window's accordion (or with that window, if it is not in an accordion), so the windows of two accordions never mix.
 
 [#normalization]
 === Normalization
