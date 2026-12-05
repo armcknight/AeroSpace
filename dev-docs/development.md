@@ -13,6 +13,9 @@ If you struggle to build AeroSpace locally, you can also refer to [builds in Git
 
 ## 1. Install dependencies
 
+`make init` installs the dependencies in `Brewfile` (bash and swiftly) and the Swift toolchain from `.swift-version`.
+Then it is necessary only to install Xcode and the optional dependencies (steps 3 and 4).
+
 1.  Install Xcode from App Store https://apps.apple.com/us/app/xcode/id497799835
 2.  Install [swiftly](https://github.com/swiftlang/swiftly).
     Swiftly is a Swift toolchain manager that will make sure that you use the same swift version as written in `.swift-version` file.
