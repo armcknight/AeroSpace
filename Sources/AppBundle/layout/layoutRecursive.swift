@@ -152,6 +152,10 @@ extension TilingContainer {
 
     @MainActor
     fileprivate func layoutAccordion(_ point: Point, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+        if config.accordionStagger != .neighbors {
+            try await layoutStaggeredAccordion(point, width: width, height: height, virtual: virtual, context)
+            return
+        }
         let inhabitedChildren = inhabitedChildren
 
         guard let mruIndex: Int = mostRecentInhabitedChild?.ownIndex(in: .inhabitedOnly) else { return }
@@ -183,6 +187,36 @@ extension TilingContainer {
                         context,
                     )
             }
+        }
+    }
+
+    /// `accordion-stagger = 'all'` or `'diagonal'`: every window has the same
+    /// size, and window `i` is offset by `i * padding` from the first one, so
+    /// each window shows an edge. `all` offsets along the accordion's
+    /// orientation, `diagonal` along both axes. The padding shrinks when the
+    /// offsets would take more than half of the container.
+    @MainActor
+    private func layoutStaggeredAccordion(_ point: Point, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+        let inhabitedChildren = inhabitedChildren
+        let steps = CGFloat(max(inhabitedChildren.count - 1, 0))
+        let diagonal = config.accordionStagger == .diagonal
+        let moveX = diagonal || orientation == .h
+        let moveY = diagonal || orientation == .v
+        var padding = CGFloat(config.accordionPadding)
+        if steps > 0 {
+            if moveX { padding = min(padding, width / 2 / steps) }
+            if moveY { padding = min(padding, height / 2 / steps) }
+        }
+        let total = padding * steps
+        for (index, child) in inhabitedChildren.enumerated() {
+            let offset = padding * CGFloat(index)
+            try await child.layoutRecursive(
+                point + Point(x: moveX ? offset : 0, y: moveY ? offset : 0),
+                width: moveX ? width - total : width,
+                height: moveY ? height - total : height,
+                virtual: virtual,
+                context,
+            )
         }
     }
 }
