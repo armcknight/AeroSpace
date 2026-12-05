@@ -77,19 +77,50 @@ private func moveTilingWindow(_ window: Window) {
         }
         window.bind(to: parent, adaptiveWeight: WEIGHT_AUTO, index: index)
     } else if let swapTarget {
-        swapWindows(mruDominant: window, swapTarget)
+        let (node, targetNode) = mouseSwapNodes(window, swapTarget)
+        swapNodes(mruDominant: node, targetNode)
+    }
+}
+
+/// With `accordion-stagger` = `all` or `diagonal`, a window that is dragged out
+/// of its staggered accordion onto a window outside it moves the whole
+/// accordion: the accordion and the target's accordion (or the target window,
+/// when it isn't in one) change places. Thus an accordion never gets the
+/// windows of another one.
+@MainActor
+func mouseSwapNodes(_ window: Window, _ target: Window) -> (TreeNode, TreeNode) {
+    if config.accordionStagger == .neighbors { return (window, target) }
+    let node = window.staggeredAccordionOrSelf
+    let targetNode = target.staggeredAccordionOrSelf
+    if node.parentsWithSelf.contains(targetNode) || targetNode.parentsWithSelf.contains(node) {
+        return (window, target) // The same accordion, or one inside the other
+    }
+    return (node, targetNode)
+}
+
+extension Window {
+    /// The window's accordion, if it is in one that isn't the root container, else the window
+    @MainActor
+    fileprivate var staggeredAccordionOrSelf: TreeNode {
+        guard let parent = parent as? TilingContainer, parent.layout == .accordion, !parent.isRootContainer else { return self }
+        return parent
     }
 }
 
 @MainActor
 func swapWindows(mruDominant window1: Window, _ window2: Window) {
-    if window1 == window2 { return }
+    swapNodes(mruDominant: window1, window2)
+}
 
-    let binding2 = window2.unbindFromParent()
-    let binding1 = window1.unbindFromParent()
+@MainActor
+func swapNodes(mruDominant node1: TreeNode, _ node2: TreeNode) {
+    if node1 == node2 { return }
 
-    window2.bind(to: binding1.parent, adaptiveWeight: binding1.adaptiveWeight, index: binding1.index)
-    window1.bind(to: binding2.parent, adaptiveWeight: binding2.adaptiveWeight, index: binding2.index)
+    let binding2 = node2.unbindFromParent()
+    let binding1 = node1.unbindFromParent()
+
+    node2.bind(to: binding1.parent, adaptiveWeight: binding1.adaptiveWeight, index: binding1.index)
+    node1.bind(to: binding2.parent, adaptiveWeight: binding2.adaptiveWeight, index: binding2.index)
 }
 
 extension Point {

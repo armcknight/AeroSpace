@@ -56,4 +56,49 @@ struct StaggeredAccordionTest {
         assertEquals(rect1.height, rootRect.height)
         assertEquals(rect1.width, rect2.width)
     }
+
+    /// Dragging a window of one cascade onto another cascade swaps the cascades
+    @Test func testMouseSwapMovesWholeAccordions() {
+        config.accordionStagger = .diagonal
+        let root = globalFocus.workspace.rootTilingContainer
+        let a = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        a.layout = .accordion
+        let window1 = TestWindow.new(id: 1, parent: a)
+        TestWindow.new(id: 2, parent: a)
+        let b = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        b.layout = .accordion
+        let window3 = TestWindow.new(id: 3, parent: b)
+        TestWindow.new(id: 4, parent: b)
+        let window5 = TestWindow.new(id: 5, parent: root)
+
+        let (node, target) = mouseSwapNodes(window1, window3)
+        swapNodes(mruDominant: node, target)
+        assertEquals(root.layoutDescription, .h_tiles([
+            .v_accordion([.window(3), .window(4)]),
+            .v_accordion([.window(1), .window(2)]),
+            .window(5),
+        ]))
+
+        // A window that isn't in an accordion swaps with the whole cascade
+        let (node2, target2) = mouseSwapNodes(window1, window5)
+        swapNodes(mruDominant: node2, target2)
+        assertEquals(root.layoutDescription, .h_tiles([
+            .v_accordion([.window(3), .window(4)]),
+            .window(5),
+            .v_accordion([.window(1), .window(2)]),
+        ]))
+    }
+
+    @Test func testMouseSwapWithoutStaggerSwapsWindows() {
+        config.accordionStagger = .neighbors
+        let root = globalFocus.workspace.rootTilingContainer
+        let a = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        a.layout = .accordion
+        let window1 = TestWindow.new(id: 1, parent: a)
+        let window2 = TestWindow.new(id: 2, parent: root)
+
+        let (node, target) = mouseSwapNodes(window1, window2)
+        assertEquals(node === window1, true)
+        assertEquals(target === window2, true)
+    }
 }
