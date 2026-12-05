@@ -579,6 +579,17 @@ struct ConfigTest {
         )
     }
 
+    @Test func testParseAccordionStagger() {
+        assertEquals(parseConfig("").config.accordionStagger, .neighbors)
+        for (raw, expected) in [("neighbors", AccordionStagger.neighbors), ("all", .all), ("diagonal", .diagonal)] {
+            let result = parseConfig("accordion-stagger = '\(raw)'")
+            assertEquals(result.errors, [])
+            assertEquals(result.config.accordionStagger, expected)
+        }
+        let bad = parseConfig("accordion-stagger = 'bogus'")
+        assertEquals(bad.strErrors, ["[ERROR] accordion-stagger: Can't parse accordion stagger 'bogus'. Possible values: neighbors|all|diagonal"])
+    }
+
     @Test func testParseDefaultRootContainerLayout() {
         let result = parseConfig(
             """
