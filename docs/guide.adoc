@@ -351,6 +351,18 @@ While in a `v_accordion`, you can navigate the windows using the `focus (up|down
 
 Accordion padding is configurable via `accordion-padding` option.
 
+By default, only the windows next to the focused one show an edge, and the other windows are exactly behind them.
+`accordion-stagger` changes that:
+
+* `neighbors` (default): the behavior above
+* `all`: each window is offset by `accordion-padding` from the one before it, along the accordion's orientation, so every window shows an edge
+* `diagonal`: like `all`, but each window is offset along both axes, as a cascade
+
+With `all` and `diagonal`, all windows of the accordion have the same size.
+The padding shrinks when the offsets would take more than half of the container.
+The windows are a circular list: the focused window is in front, in the last position, and the other windows follow it in the same order, from the back.
+When the focus moves, the list rotates, so the order of the windows does not change.
+
 [#normalization]
 === Normalization
 

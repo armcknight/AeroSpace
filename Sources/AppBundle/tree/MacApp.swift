@@ -202,6 +202,14 @@ final class MacApp: AbstractApp {
         }
     }
 
+    /// Bring the window in front of the other windows, without activating its app
+    func raiseAxWindow(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws {
+        _ = try await withWindow(windowId, cm) { window, _ -> ()? in
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+            return ()
+        }
+    }
+
     func getAxRect(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> Rect? {
         try await withWindow(windowId, cm) { window, _ in
             AppBundle::getAxRect(window: window)

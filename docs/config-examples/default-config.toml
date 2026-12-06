@@ -25,6 +25,11 @@ enable-normalization-opposite-orientation-for-nested-containers = true
 # The 'accordion-padding' specifies the size of accordion padding
 # You can set 0 to disable the padding feature
 accordion-padding = 30
+# How the windows of an accordion are offset. Possible values: neighbors|all|diagonal
+# 'neighbors': only the windows next to the focused one show an edge
+# 'all': every window shows an edge, along the accordion's orientation
+# 'diagonal': every window shows an edge, offset along both axes
+accordion-stagger = 'neighbors'
 
 # Possible values: tiles|accordion
 default-root-container-layout = 'tiles'
