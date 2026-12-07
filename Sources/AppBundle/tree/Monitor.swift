@@ -113,7 +113,28 @@ extension MonitorInfo {
 }
 
 @MainActor func gcMonitors() {
-    if pointToMonitor.count != globalUnsortedMonitorInfos.count {
+    let infos = globalUnsortedMonitorInfos
+    if pointToMonitor.count != infos.count || monitorInfosChanged(cached: Monitor.all.map(\.info), actual: infos) {
         rearrangeMonitors()
+    }
+}
+
+/// A display can be replaced by another one at the same top-left corner while the number of displays stays the same.
+/// E.g. the lid of a laptop is closed while one external display is connected (clamshell mode). The monitors are
+/// looked up by their top-left corner, so the existing monitor would keep the frame of the previous display.
+func monitorInfosChanged(cached: [MonitorInfo], actual: [MonitorInfo]) -> Bool {
+    let cachedByPoint = Dictionary(cached.map { ($0.rect.topLeftCorner, $0) }, uniquingKeysWith: { first, _ in first })
+    return actual.contains { info in
+        guard let old = cachedByPoint[info.rect.topLeftCorner] else { return true }
+        return old.monitorAppKitNsScreenScreensId != info.monitorAppKitNsScreenScreensId ||
+            old.name != info.name ||
+            !old.rect.isSame(as: info.rect) ||
+            !old.visibleRect.isSame(as: info.visibleRect)
+    }
+}
+
+extension Rect {
+    fileprivate func isSame(as other: Rect) -> Bool {
+        topLeftX == other.topLeftX && topLeftY == other.topLeftY && width == other.width && height == other.height
     }
 }
