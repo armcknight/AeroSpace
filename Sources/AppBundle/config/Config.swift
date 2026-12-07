@@ -46,7 +46,7 @@ struct Config: Withable {
     var autoReloadConfig: Bool = false
     var automaticallyUnhideMacosHiddenApps: Bool = false
     var accordionPadding: Int = 30
-    var accordionStagger: AccordionStagger = .neighbors
+    var accordionCascade: AccordionCascade = .neighbors
     var enableNormalizationOppositeOrientationForNestedContainers: Bool = true
     var persistentWorkspaces: OrderedSet<String> = []
     var execOnWorkspaceChange: [String] = [] // todo deprecate
@@ -85,7 +85,7 @@ enum DefaultContainerOrientation: String {
 }
 
 /// How the windows of an accordion are offset from each other
-enum AccordionStagger: String {
+enum AccordionCascade: String {
     /// Only the windows next to the most recent one show an edge (the default)
     case neighbors
     /// Each window is offset by `accordion-padding` from the one before it,

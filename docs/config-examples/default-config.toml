@@ -29,7 +29,7 @@ accordion-padding = 30
 # 'neighbors': only the windows next to the focused one show an edge
 # 'all': every window shows an edge, along the accordion's orientation
 # 'diagonal': every window shows an edge, offset along both axes
-accordion-stagger = 'neighbors'
+accordion-cascade = 'neighbors'
 
 # Possible values: tiles|accordion
 default-root-container-layout = 'tiles'
