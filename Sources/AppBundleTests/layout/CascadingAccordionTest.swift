@@ -4,13 +4,13 @@ import Testing
 
 @MainActor
 @Suite(.serializedGlobally)
-struct StaggeredAccordionTest {
+struct CascadingAccordionTest {
     init() { setUpWorkspacesForTests() }
 
     /// The windows are a circular list: the focused window is in front (the
     /// last slot), and the windows after it in the tree follow it from the back
     @Test func testDiagonalRotatesFocusedWindowToFront() async throws {
-        config.accordionStagger = .diagonal
+        config.accordionCascade = .diagonal
         config.accordionPadding = 30
         let workspace = globalFocus.workspace
         let root = workspace.rootTilingContainer
@@ -38,7 +38,7 @@ struct StaggeredAccordionTest {
     }
 
     @Test func testAllOffsetsAlongOrientationOnly() async throws {
-        config.accordionStagger = .all
+        config.accordionCascade = .all
         config.accordionPadding = 30
         let workspace = globalFocus.workspace
         let root = workspace.rootTilingContainer
@@ -59,7 +59,7 @@ struct StaggeredAccordionTest {
 
     /// Dragging a window of one cascade onto another cascade swaps the cascades
     @Test func testMouseSwapMovesWholeAccordions() {
-        config.accordionStagger = .diagonal
+        config.accordionCascade = .diagonal
         let root = globalFocus.workspace.rootTilingContainer
         let a = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
         a.layout = .accordion
@@ -89,8 +89,8 @@ struct StaggeredAccordionTest {
         ]))
     }
 
-    @Test func testMouseSwapWithoutStaggerSwapsWindows() {
-        config.accordionStagger = .neighbors
+    @Test func testMouseSwapWithoutCascadeSwapsWindows() {
+        config.accordionCascade = .neighbors
         let root = globalFocus.workspace.rootTilingContainer
         let a = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
         a.layout = .accordion

@@ -84,16 +84,16 @@ private func moveTilingWindow(_ window: Window) {
     }
 }
 
-/// With `accordion-stagger` = `all` or `diagonal`, a window that is dragged out
-/// of its staggered accordion onto a window outside it moves the whole
+/// With `accordion-cascade` = `all` or `diagonal`, a window that is dragged out
+/// of its cascading accordion onto a window outside it moves the whole
 /// accordion: the accordion and the target's accordion (or the target window,
 /// when it isn't in one) change places. Thus an accordion never gets the
 /// windows of another one.
 @MainActor
 func mouseSwapNodes(_ window: Window, _ target: Window) -> (TreeNode, TreeNode) {
-    if config.accordionStagger == .neighbors { return (window, target) }
-    let node = window.staggeredAccordionOrSelf
-    let targetNode = target.staggeredAccordionOrSelf
+    if config.accordionCascade == .neighbors { return (window, target) }
+    let node = window.cascadingAccordionOrSelf
+    let targetNode = target.cascadingAccordionOrSelf
     if node.parentsWithSelf.contains(targetNode) || targetNode.parentsWithSelf.contains(node) {
         return (window, target) // The same accordion, or one inside the other
     }
@@ -103,7 +103,7 @@ func mouseSwapNodes(_ window: Window, _ target: Window) -> (TreeNode, TreeNode) 
 extension Window {
     /// The window's accordion, if it is in one that isn't the root container, else the window
     @MainActor
-    fileprivate var staggeredAccordionOrSelf: TreeNode {
+    fileprivate var cascadingAccordionOrSelf: TreeNode {
         guard let parent = parent as? TilingContainer, parent.layout == .accordion, !parent.isRootContainer else { return self }
         return parent
     }
