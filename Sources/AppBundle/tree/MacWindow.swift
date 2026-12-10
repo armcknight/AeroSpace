@@ -30,7 +30,7 @@ final class MacWindow: Window {
             macApp,
             isStartup
                 ? (rect?.center.monitorApproximation ?? mainMonitorInfo).visibleWorkspace
-                : globalFocus.workspace,
+                : workspaceForNewWindow(of: macApp),
             window: nil,
             .cancellable,
         )
