@@ -14,7 +14,13 @@ func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutabl
               let window = Window.get(byNativeId: nativeWindowId, pid: pid),
               try await isManipulatedWithMouse(window)
         else {
-            scheduleCancellableCompleteRefreshSession(.ax(notif))
+            if let nativeWindowId, let window = Window.get(byNativeId: nativeWindowId, pid: pid),
+               isResizedByAnotherApp(window)
+            {
+                resizeByAnotherApp(window, notif, token)
+            } else {
+                scheduleCancellableCompleteRefreshSession(.ax(notif))
+            }
             return
         }
         resizeWithMouseTask?.cancel()
@@ -53,37 +59,83 @@ private func resizeWithMouse(_ window: Window) async throws { // todo cover with
             noAwait {
                 guard isLeftMouseButtonDown else { return } // The mouse was released while we were awaiting. The drag is already finished
                 guard let lastAppliedLayoutRect = window.lastAppliedLayoutPhysicalRect else { return }
-                let (lParent, lOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .left, withLayout: .tiles) ?? (nil, nil, nil)
-                let (dParent, dOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .down, withLayout: .tiles) ?? (nil, nil, nil)
-                let (uParent, uOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .up, withLayout: .tiles) ?? (nil, nil, nil)
-                let (rParent, rOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .right, withLayout: .tiles) ?? (nil, nil, nil)
-                let table: [(CGFloat, TilingContainer?, Int?, Int?)] = [
-                    (lastAppliedLayoutRect.minX - rect.minX, lParent, 0,                        lOwnIndex),               // Horizontal, to the left of the window
-                    (rect.maxY - lastAppliedLayoutRect.maxY, dParent, dOwnIndex.map { $0 + 1 }, dParent?.children.count), // Vertical, to the down of the window
-                    (lastAppliedLayoutRect.minY - rect.minY, uParent, 0,                        uOwnIndex),               // Vertical, to the up of the window
-                    (rect.maxX - lastAppliedLayoutRect.maxX, rParent, rOwnIndex.map { $0 + 1 }, rParent?.children.count), // Horizontal, to the right of the window
-                ]
-                for (diff, parent, startIndex, untilIndex) in table {
-                    if let parent, let startIndex, let untilIndex, untilIndex - startIndex > 0 && abs(diff) > 5 { // 5 pixels should be enough to fight with accumulated floating precision error
-                        let orientation = parent.orientation
-
-                        window.parentsWithSelf.lazy
-                            .prefix(while: { $0 != parent })
-                            .filter {
-                                let parent = $0.parent as? TilingContainer
-                                return parent?.orientation == orientation && parent?.layout == .tiles
-                            }
-                            .forEach { $0.setWeight(orientation, $0.getWeightBeforeResize(orientation) + diff) }
-                        let inhabitedSiblings = (parent.children.slice(startIndex ..< untilIndex) ?? [])
-                            .filter { $0.tilingTreeNodeCasesOrDie().isInhabited }
-                        guard let siblingDiff = diff.div(inhabitedSiblings.count) else { return }
-                        for sibling in inhabitedSiblings {
-                            sibling.setWeight(orientation, sibling.getWeightBeforeResize(orientation) - siblingDiff)
-                        }
-                    }
-                }
+                resizeTilingWindow(window, from: lastAppliedLayoutRect, to: rect)
                 currentlyManipulatedWithMouseWindowId = window.windowId
             }
+    }
+}
+
+/// Change the weights of `window` and of its neighbors, so that the window gets `rect` (where it can)
+@MainActor
+func resizeTilingWindow(_ window: Window, from lastAppliedLayoutRect: Rect, to rect: Rect) {
+    let (lParent, lOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .left, withLayout: .tiles) ?? (nil, nil, nil)
+    let (dParent, dOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .down, withLayout: .tiles) ?? (nil, nil, nil)
+    let (uParent, uOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .up, withLayout: .tiles) ?? (nil, nil, nil)
+    let (rParent, rOwnIndex, _) = window.closestParent(hasInhabitedChildrenInDirection: .right, withLayout: .tiles) ?? (nil, nil, nil)
+    let table: [(CGFloat, TilingContainer?, Int?, Int?)] = [
+        (lastAppliedLayoutRect.minX - rect.minX, lParent, 0,                        lOwnIndex),               // Horizontal, to the left of the window
+        (rect.maxY - lastAppliedLayoutRect.maxY, dParent, dOwnIndex.map { $0 + 1 }, dParent?.children.count), // Vertical, to the down of the window
+        (lastAppliedLayoutRect.minY - rect.minY, uParent, 0,                        uOwnIndex),               // Vertical, to the up of the window
+        (rect.maxX - lastAppliedLayoutRect.maxX, rParent, rOwnIndex.map { $0 + 1 }, rParent?.children.count), // Horizontal, to the right of the window
+    ]
+    for (diff, parent, startIndex, untilIndex) in table {
+        if let parent, let startIndex, let untilIndex, untilIndex - startIndex > 0 && abs(diff) > 5 { // 5 pixels should be enough to fight with accumulated floating precision error
+            let orientation = parent.orientation
+
+            window.parentsWithSelf.lazy
+                .prefix(while: { $0 != parent })
+                .filter {
+                    let parent = $0.parent as? TilingContainer
+                    return parent?.orientation == orientation && parent?.layout == .tiles
+                }
+                .forEach { $0.setWeight(orientation, $0.getWeightBeforeResize(orientation) + diff) }
+            let inhabitedSiblings = (parent.children.slice(startIndex ..< untilIndex) ?? [])
+                .filter { $0.tilingTreeNodeCasesOrDie().isInhabited }
+            guard let siblingDiff = diff.div(inhabitedSiblings.count) else { return }
+            for sibling in inhabitedSiblings {
+                sibling.setWeight(orientation, sibling.getWeightBeforeResize(orientation) - siblingDiff)
+            }
+        }
+    }
+}
+
+/// The time after AeroSpace sets the frame of a window, in which a change of the frame comes from the app itself
+private let appAdjustsFrameTimeout: Duration = .milliseconds(500)
+
+/// `accept-resizes-from-other-apps`: a tiling window that another app (a window manager like Moom, or a script) moved
+/// or resized without the mouse keeps its new frame, as if the user resized it with the mouse
+@MainActor
+func isResizedByAnotherApp(_ window: Window) -> Bool {
+    config.acceptResizesFromOtherApps &&
+        !isLeftMouseButtonDown &&
+        currentlyManipulatedWithMouseWindowId == nil &&
+        !window.isHiddenInCorner &&
+        window.parent is TilingContainer &&
+        window.lastAppliedLayoutPhysicalRect != nil &&
+        window.lastAxFrameSetTime.map { ContinuousClock.now - $0 > appAdjustsFrameTimeout } ?? true
+}
+
+@MainActor
+private var resizeByAnotherAppTask: Task<(), any Error>? = nil
+
+@MainActor
+func resizeByAnotherApp(_ window: Window, _ notif: String, _ token: RunSessionGuard) {
+    resizeByAnotherAppTask?.cancel()
+    resizeByAnotherAppTask = Task.startUnstructured {
+        // The other app sets the size and the position one after the other. Take the frame after both
+        try await Task.sleep(for: .milliseconds(50))
+        try checkCancellation(.cancellable)
+        try await runLightSession(.ax(notif), token) {
+            guard window.parent is TilingContainer, let rect = try await window.getAxRect(.cancellable) else { return }
+            noAwait {
+                // A drag with the mouse started while we were awaiting. Leave the window to it
+                guard !isLeftMouseButtonDown, currentlyManipulatedWithMouseWindowId == nil else { return }
+                guard let lastAppliedLayoutRect = window.lastAppliedLayoutPhysicalRect else { return }
+                resetClosedWindowsCache()
+                resizeTilingWindow(window, from: lastAppliedLayoutRect, to: rect)
+                window.nodeWorkspace?.resetResizeWeightBeforeResizeRecursive()
+            }
+        }
     }
 }
 

@@ -14,7 +14,13 @@ func movedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableR
               let window = Window.get(byNativeId: nativeWindowId, pid: pid),
               try await isManipulatedWithMouse(window)
         else {
-            scheduleCancellableCompleteRefreshSession(.ax(notif))
+            if let nativeWindowId, let window = Window.get(byNativeId: nativeWindowId, pid: pid),
+               isResizedByAnotherApp(window)
+            {
+                resizeByAnotherApp(window, notif, token)
+            } else {
+                scheduleCancellableCompleteRefreshSession(.ax(notif))
+            }
             return
         }
         moveWithMouseTask?.cancel()
