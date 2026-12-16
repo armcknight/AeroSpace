@@ -49,6 +49,8 @@ final class TestWindow: Window, CustomStringConvertible {
     }
 
     override func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { isMacosFullscreenForTest }
+
+    override var isHiddenInCorner: Bool { false }
 }
 
 extension OpaqueWindowId: ExpressibleByIntegerLiteral {
