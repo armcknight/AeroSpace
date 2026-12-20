@@ -45,6 +45,7 @@ struct Config: Withable {
     var startAtLogin: Bool = false
     var autoReloadConfig: Bool = false
     var automaticallyUnhideMacosHiddenApps: Bool = false
+    var restoreLayoutAfterRestart: Bool = false
     var accordionPadding: Int = 30
     var accordionCascade: AccordionCascade = .neighbors
     var enableNormalizationOppositeOrientationForNestedContainers: Bool = true

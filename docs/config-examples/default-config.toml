@@ -51,6 +51,10 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 # Also see: https://nikitabobko.github.io/AeroSpace/goodies#disable-hide-app
 automatically-unhide-macos-hidden-apps = false
 
+# Save the layout of all workspaces, and put the windows back where they were when AeroSpace starts again
+# See: https://nikitabobko.github.io/AeroSpace/guide#restore-layout-after-restart
+restore-layout-after-restart = false
+
 # List of workspaces that should stay alive even when they contain no windows,
 # even when they are invisible.
 # This config option is only available since 'config-version = 2'

@@ -254,6 +254,26 @@ after-startup-command = [
 ]
 ----
 
+[#restore-layout-after-restart]
+=== restore-layout-after-restart
+
+At startup, AeroSpace puts every window on the visible workspace of its monitor.
+With `restore-layout-after-restart = true`, AeroSpace saves the layout of all workspaces after each change,
+and when it starts again, it puts each window back on its workspace, at its place in the tree.
+The containers, their layouts and sizes, the floating windows, the visible workspace of each monitor
+and the focused workspace are restored too.
+
+[source,toml]
+----
+restore-layout-after-restart = true
+----
+
+* The windows are found by their window ids, which macOS keeps only while the apps run.
+After a reboot, or after an app is quit, its windows are new, and they are placed as usual.
+* A window that no longer exists is skipped. A window that isn't in the saved layout stays where AeroSpace put it.
+* The restore runs before `after-startup-command`.
+* The layout is saved in `$XDG_STATE_HOME/aerospace/layout.json` (`~/.local/state/aerospace/layout.json` by default).
+
 [#exec-env-vars]
 === exec-* Environment Variables
 

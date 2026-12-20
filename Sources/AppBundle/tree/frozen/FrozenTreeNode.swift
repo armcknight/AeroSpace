@@ -1,17 +1,19 @@
 import AppKit
 import Common
 
-enum FrozenTreeNode: Sendable {
+enum FrozenTreeNode: Sendable, Codable {
     case container(FrozenContainer)
     case window(FrozenWindow)
 }
 
-struct FrozenContainer: Sendable {
+struct FrozenContainer: Sendable, Codable {
     let children: [FrozenTreeNode]
     let childIndicesInMruOrder: [Int]
     let layout: Layout
     let orientation: Orientation
     let weight: CGFloat
+    /// The index in `children` of the most recent child (e.g. the front window of an accordion)
+    let mostRecentChildIndex: Int?
 
     @MainActor init(_ container: TilingContainer) {
         children = container.children.map {
@@ -33,10 +35,11 @@ struct FrozenContainer: Sendable {
         layout = container.layout
         orientation = container.orientation
         weight = getWeightOrNil(container) ?? 1
+        mostRecentChildIndex = container.mostRecentChild?.ownIndex(in: .all)
     }
 }
 
-struct FrozenWindow: Sendable {
+struct FrozenWindow: Sendable, Codable {
     let id: OpaqueWindowId
     let weight: CGFloat
 
