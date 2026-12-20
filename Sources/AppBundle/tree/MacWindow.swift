@@ -209,6 +209,7 @@ final class MacWindow: Window {
     }
 
     override func setAxFrame(_ topLeft: Point?, _ size: CGSize?) {
+        lastAxFrameSetTime = .now
         macApp.setAxFrame(windowId, topLeft, size)
     }
 

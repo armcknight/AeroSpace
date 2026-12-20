@@ -147,6 +147,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "auto-reload-config": Parser(\.autoReloadConfig, parseBool),
     "automatically-unhide-macos-hidden-apps": Parser(\.automaticallyUnhideMacosHiddenApps, parseBool),
     "restore-layout-after-restart": Parser(\.restoreLayoutAfterRestart, parseBool),
+    "accept-resizes-from-other-apps": Parser(\.acceptResizesFromOtherApps, parseBool),
     "accordion-padding": Parser(\.accordionPadding, parseInt),
     "accordion-cascade": Parser(\.accordionCascade, parseAccordionCascade),
     persistentWorkspacesKey: Parser(\.persistentWorkspaces, parsePersistentWorkspaces),

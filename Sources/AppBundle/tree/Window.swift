@@ -6,6 +6,9 @@ open class Window: TreeNode, Hashable {
     let app: any AbstractApp
     var lastFloatingSize: CGSize?
     var isFullscreen: Bool = false
+    /// When AeroSpace last set the frame of the window. The app can adjust the frame right after that (e.g. to its
+    /// minimum size), and that is not a resize by another app (accept-resizes-from-other-apps)
+    var lastAxFrameSetTime: ContinuousClock.Instant? = nil
     var noOuterGapsInFullscreen: Bool = false
     var layoutReason: LayoutReason = .standard
     var lifeStatus: WindowLifeStatus = .alive
