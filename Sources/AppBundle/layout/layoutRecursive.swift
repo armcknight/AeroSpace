@@ -9,7 +9,9 @@ extension Workspace {
         // If monitors are aligned vertically and the monitor below has smaller width, then macOS may not allow the
         // window on the upper monitor to take full width. rect.height - 1 resolves this problem
         // But I also faced this problem in monitors horizontal configuration. ¯\_(ツ)_/¯
-        try await layoutRecursive(rect.topLeftCorner, width: rect.width, height: rect.height - 1, virtual: rect, LayoutContext(self))
+        let context = LayoutContext(self)
+        try await layoutRecursive(rect.topLeftCorner, width: rect.width, height: rect.height - 1, virtual: rect, context)
+        try await applyCascadingAccordionStacking(context.cascadingStacks.groups)
     }
 }
 
@@ -68,11 +70,14 @@ extension TreeNode {
 private struct LayoutContext {
     let workspace: Workspace
     let resolvedGaps: ResolvedGaps
+    /// Cascading accordions found during the layout, to stack after it
+    let cascadingStacks: CascadingStacks
 
     @MainActor
     init(_ workspace: Workspace) {
         self.workspace = workspace
         self.resolvedGaps = ResolvedGaps(gaps: config.gaps, monitor: workspace.workspaceMonitorInfo)
+        self.cascadingStacks = CascadingStacks()
     }
 }
 
@@ -152,6 +157,10 @@ extension TilingContainer {
 
     @MainActor
     fileprivate func layoutAccordion(_ point: Point, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+        if config.accordionCascade != .neighbors {
+            try await layoutCascadingAccordion(point, width: width, height: height, virtual: virtual, context)
+            return
+        }
         let inhabitedChildren = inhabitedChildren
 
         guard let mruIndex: Int = mostRecentInhabitedChild?.ownIndex(in: .inhabitedOnly) else { return }
@@ -184,5 +193,90 @@ extension TilingContainer {
                     )
             }
         }
+    }
+
+    /// `accordion-cascade = 'all'` or `'diagonal'`: every window has the same
+    /// size, and each window is offset by `padding` from the one before it, so
+    /// each window shows an edge. `all` offsets along the accordion's
+    /// orientation, `diagonal` along both axes. The padding shrinks when the
+    /// offsets would take more than half of the container.
+    ///
+    /// The children are a circular list, rotated so that the most recent child
+    /// gets the last slot (the front) and the others follow it in their cyclic
+    /// order, from the back. Thus the focused window is on top, as macOS wants,
+    /// and the order of the windows stays the same.
+    @MainActor
+    private func layoutCascadingAccordion(_ point: Point, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+        let inhabitedChildren = inhabitedChildren
+        guard let mruIndex: Int = mostRecentInhabitedChild?.ownIndex(in: .inhabitedOnly) else { return }
+        let backToFront = Array(inhabitedChildren[(mruIndex + 1)...] + inhabitedChildren[...mruIndex])
+        let steps = CGFloat(max(backToFront.count - 1, 0))
+        let diagonal = config.accordionCascade == .diagonal
+        let moveX = diagonal || orientation == .h
+        let moveY = diagonal || orientation == .v
+        var padding = CGFloat(config.accordionPadding)
+        if steps > 0 {
+            if moveX { padding = min(padding, width / 2 / steps) }
+            if moveY { padding = min(padding, height / 2 / steps) }
+        }
+        let total = padding * steps
+        for (index, child) in backToFront.enumerated() {
+            let offset = padding * CGFloat(index)
+            try await child.layoutRecursive(
+                point + Point(x: moveX ? offset : 0, y: moveY ? offset : 0),
+                width: moveX ? width - total : width,
+                height: moveY ? height - total : height,
+                virtual: virtual,
+                context,
+            )
+        }
+        context.cascadingStacks.groups.append((self, backToFront.flatMap(\.allLeafWindowsRecursive)))
+    }
+}
+
+/// The windows of each cascading accordion, from the first (back) to the last (front)
+@MainActor
+private final class CascadingStacks {
+    var groups: [(container: TilingContainer, windows: [Window])] = []
+}
+
+/// The back-to-front window order that was last applied to a cascading accordion
+private let appliedCascadeOrderKey = TreeNodeLocal<[OpaqueWindowId]>()
+
+/// In a cascading accordion each window is offset from the one before it, so
+/// its edge (and title bar) is visible only if the windows after it are in
+/// front of it. Raise the windows from back to front when the order is
+/// different from the one that was last applied to the accordion.
+///
+/// - The z-order on screen is not used as feedback: when macOS doesn't do the
+///   order exactly, the raises would repeat on each refresh, and each raise
+///   starts a new refresh.
+/// - The raises always run to the end. A raise can change the focused window
+///   of the active app, and only the last raise (the most recent window) puts
+///   the focus where it should be.
+/// - The accordions that contain the focused window are done last, and the
+///   focused window is always the last one raised. The focus changes that
+///   the raises cause are ignored for a short time
+///   (`ignoreFocusChangesOfCascadingAccordionRestack`). Inner accordions come before
+///   outer ones in `groups`, so the outer order wins, and it agrees with the
+///   inner one.
+@MainActor
+private func applyCascadingAccordionStacking(_ groups: [(container: TilingContainer, windows: [Window])]) async throws {
+    if groups.isEmpty || serverArgs.isReadOnly { return }
+    let focused = globalFocus.windowOrNil
+    let ordered = groups.filter { !$0.windows.contains { $0 == focused } } + groups.filter { $0.windows.contains { $0 == focused } }
+    var raised: [MacWindow] = []
+    for (container, group) in ordered {
+        let order = group.map(\.windowId)
+        if container.getUserData(key: appliedCascadeOrderKey) == order { continue }
+        container.putUserData(key: appliedCascadeOrderKey, data: order)
+        raised += group.compactMap { $0 as? MacWindow }
+    }
+    if raised.isEmpty { return }
+    // The focused window must be raised last, also when it isn't in an accordion
+    if let focused = focused as? MacWindow, raised.last != focused { raised.append(focused) }
+    ignoreFocusChangesOfCascadingAccordionRestack(focus: focused?.windowId, raised: raised.map(\.windowId).toSet())
+    for window in raised {
+        try await window.macApp.raiseAxWindow(window.windowId, .nonCancellable)
     }
 }
