@@ -15,7 +15,7 @@ import Common
         return // Caused by the raises, not by the user
     }
     if nativeFocused?.windowId != lastKnownNativeFocusedWindowId {
-        _ = nativeFocused?.focusWindow()
+        if let nativeFocused { focusNativeFocusedWindow(nativeFocused) }
         lastKnownNativeFocusedWindowId = nativeFocused?.windowId
     }
     nativeFocused?.macAppUnsafe.lastFocusedNativeWindowOpaqueId = nativeFocused?.windowId
