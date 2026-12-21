@@ -256,8 +256,8 @@ private let appliedCascadeOrderKey = TreeNodeLocal<[OpaqueWindowId]>()
 ///   the focus where it should be.
 /// - The accordions that contain the focused window are done last, and the
 ///   focused window is always the last one raised. The focus changes that
-///   the raises cause are ignored for a short time
-///   (`ignoreFocusChangesOfCascadingAccordionRestack`). Inner accordions come before
+///   the raises cause are ignored while they run and for a short time after
+///   them (`raiseCascadingAccordionWindows`). Inner accordions come before
 ///   outer ones in `groups`, so the outer order wins, and it agrees with the
 ///   inner one.
 @MainActor
@@ -275,8 +275,5 @@ private func applyCascadingAccordionStacking(_ groups: [(container: TilingContai
     if raised.isEmpty { return }
     // The focused window must be raised last, also when it isn't in an accordion
     if let focused = focused as? MacWindow, raised.last != focused { raised.append(focused) }
-    ignoreFocusChangesOfCascadingAccordionRestack(focus: focused?.windowId, raised: raised.map(\.windowId).toSet())
-    for window in raised {
-        try await window.macApp.raiseAxWindow(window.windowId, .nonCancellable)
-    }
+    try await raiseCascadingAccordionWindows(focus: focused?.windowId, raised)
 }

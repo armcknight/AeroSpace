@@ -25,17 +25,40 @@ import Common
 /// the raised window the focused window of its app for a moment. These focus
 /// changes don't come from the user, and if they were taken they would rotate
 /// the accordion and start the raises again.
-@MainActor private var cascadingAccordionRestack: (focus: OpaqueWindowId?, raised: Set<OpaqueWindowId>, deadline: ContinuousClock.Instant)? = nil
+@MainActor private var cascadingAccordionRestack: (focus: OpaqueWindowId?, raised: Set<OpaqueWindowId>)? = nil
+@MainActor private var cascadingAccordionRestackGeneration = 0
 
-/// Ignore the focus changes to the `raised` windows (other than `focus`) for a
-/// short time. A refresh after that time takes the focus that macOS has then,
-/// in case the user changed it in the meantime.
-@MainActor func ignoreFocusChangesOfCascadingAccordionRestack(focus: OpaqueWindowId?, raised: Set<OpaqueWindowId>) {
-    let deadline = ContinuousClock.now + .milliseconds(500)
-    cascadingAccordionRestack = (focus, raised, deadline)
+/// Raise `raised` in order, and ignore the focus changes to them (other than
+/// `focus`) while the raises run and for a short time after the last one. A
+/// slow app (e.g. Xcode) can take seconds for the raises, so the time can't
+/// start before them.
+@MainActor func raiseCascadingAccordionWindows(focus: OpaqueWindowId?, _ raised: [MacWindow]) async throws {
+    cascadingAccordionRestackGeneration += 1
+    let generation = cascadingAccordionRestackGeneration
+    cascadingAccordionRestack = (focus, raised.map(\.windowId).toSet())
+    defer { settleCascadingAccordionRestack(generation) }
+    for window in raised {
+        try await window.macApp.raiseAxWindow(window.windowId, .nonCancellable)
+    }
+}
+
+/// After the raises, the app can keep one of the raised windows focused (macOS
+/// didn't follow the last raise). That isn't the user's choice: focus the
+/// right window again, once. Then a refresh takes the focus that macOS has, in
+/// case the user changed it in the meantime.
+@MainActor private func settleCascadingAccordionRestack(_ generation: Int) {
     Task.startUnstructured { @MainActor in
-        try? await Task.sleep(until: deadline)
-        if cascadingAccordionRestack?.deadline != deadline { return } // A newer restack
+        for attempt in 0 ..< 2 {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard generation == cascadingAccordionRestackGeneration, let restack = cascadingAccordionRestack else { return } // A newer restack
+            guard attempt == 0, let focus = restack.focus,
+                  let nativeFocused = try? await getNativeFocusedWindow(.cancellable),
+                  generation == cascadingAccordionRestackGeneration,
+                  nativeFocused.windowId != focus, restack.raised.contains(nativeFocused.windowId)
+            else { break }
+            Window.get(byId: focus)?.nativeFocus()
+        }
+        if generation != cascadingAccordionRestackGeneration { return }
         cascadingAccordionRestack = nil
         scheduleCancellableCompleteRefreshSession(.cascadingAccordionSettled)
     }
